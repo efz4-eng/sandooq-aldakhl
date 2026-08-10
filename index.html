@@ -45,6 +45,8 @@
           <div class="top-actions">
             <button class="icon-button" aria-label="التنبيهات">♢<em>3</em></button>
             <button class="lang-button" id="langToggle" aria-label="تبديل اللغة">EN</button>
+            <!-- auth button: shows تسجيل دخول أو اسم المستخدم/خروج -->
+            <button class="secondary-button" id="authButton">تسجيل دخول</button>
             <button class="primary-button" id="newRequestButton">+ طلب مالي جديد</button>
           </div>
         </header>
@@ -102,7 +104,25 @@
       </form>
     </dialog>
 
+    <!-- Auth dialog for single-admin login -->
+    <dialog id="authDialog">
+      <form id="authForm" method="dialog">
+        <div class="modal-header"><div><span class="modal-eyebrow">تسجيل الدخول</span><h2>أدخل بيانات الحساب</h2></div><button class="close-button" value="cancel" aria-label="إغلاق">×</button></div>
+        <div class="form-grid">
+          <label>البريد الإلكتروني<input required name="email" type="email" placeholder="admin@example.com" /></label>
+          <label>كلمة المرور<input required name="password" type="password" placeholder="••••••••" /></label>
+        </div>
+        <div class="modal-actions"><button class="secondary-button" value="cancel">إلغاء</button><button class="primary-button" id="authSubmit" value="default">تسجيل دخول</button></div>
+      </form>
+    </dialog>
+
     <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Optional Firebase libraries: paste your config into app.v2.js at FIREBASE_CONFIG placeholder -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+
     <script src="app.v2.js"></script>
   </body>
 </html>
