@@ -1,7 +1,57 @@
-// app.v2.js - improved bootstrapping and safer event handling with local persistence
+// app.v2.js - improved bootstrapping, local persistence, and optional Firebase single-admin persistence
 let transactions = [], requests = [], accounts = [], customers = [], maintenance = [], team = [];
 
+// FIREBASE: paste your Firebase config object here (or leave null to disable)
+const FIREBASE_CONFIG = null; // e.g. { apiKey: '...', authDomain: '...', projectId: '...'}
+// ADMIN UID: after you create the Firebase user copy its UID here to restrict admin actions to that account
+const ADMIN_UID = 'PUT_ADMIN_UID_HERE';
+
 const STORAGE_KEY = 'sandooq_state_v1';
+let firebaseEnabled = false;
+let auth = null;
+let db = null;
+let currentUser = null;
+let isAdmin = false;
+
+function initFirebaseIfNeeded(){
+  if(!FIREBASE_CONFIG) return;
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    firebaseEnabled = true;
+    // listen for auth state
+    auth.onAuthStateChanged(async user => {
+      currentUser = user;
+      isAdmin = !!(user && user.uid && user.uid === ADMIN_UID);
+      updateAuthUI();
+      if(user){
+        // load from Firestore (override local data)
+        try{ await firestoreLoadAll(); renderAll(); toast('تم تسجيل الدخول ومزامنة البيانات من السحابة.'); }catch(e){ console.warn('firestore load failed', e); toast('لم أتمكن من مزامنة البيانات من Firestore.'); }
+      } else {
+        // signed out: keep local data
+        renderAll();
+      }
+    });
+  }catch(e){ console.warn('initFirebase failed', e); }
+}
+
+function updateAuthUI(){
+  const btn = document.querySelector('#authButton');
+  if(!btn) return;
+  if(currentUser){
+    btn.textContent = currentUser.email || 'المستخدم';
+    btn.title = 'تسجيل خروج';
+    btn.onclick = () => { auth.signOut(); };
+  } else {
+    btn.textContent = 'تسجيل دخول';
+    btn.title = 'تسجيل الدخول إلى حساب المدير';
+    btn.onclick = () => { const d = document.querySelector('#authDialog'); if(d) d.showModal(); };
+  }
+  // lock/unlock main actions based on admin flag
+  const disable = !isAdmin;
+  document.querySelectorAll('#newCustomerButton, #newRequestButton, #newRequestButton2').forEach(el => { if(el) el.disabled = disable; });
+}
 
 function esc(s){ if(s === undefined || s === null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 const money = v => new Intl.NumberFormat('ar-SA', { style: 'currency', currency: 'SAR', maximumFractionDigits: 2 }).format(v);
@@ -9,25 +59,40 @@ const date = v => new Intl.DateTimeFormat('ar-SA', { day: 'numeric', month: 'sho
 const typeLabel = { income: 'دخل', expense: 'مصروف', transfer: 'تحويل', refund: 'مرتجع' };
 const statusLabel = { approved: 'معتمد', pending: 'بانتظار الاعتماد', rejected: 'مرفوض' };
 
-function saveState(){
-  try{
-    const state = { customers, requests, transactions, accounts };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }catch(e){ console.warn('saveState failed', e); }
+// localStorage save/load (fallback)
+function saveLocalState(){
+  try{ const state = { customers, requests, transactions, accounts }; localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){ console.warn('saveLocalState failed', e); }
+}
+function loadLocalState(){
+  try{ const raw = localStorage.getItem(STORAGE_KEY); if(!raw) return false; const s = JSON.parse(raw); if(s.customers) customers = s.customers; if(s.requests) requests = s.requests; if(s.transactions) transactions = s.transactions; if(s.accounts) accounts = s.accounts; return true; }catch(e){ console.warn('loadLocalState failed', e); return false; }
 }
 
-function loadState(){
-  try{
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if(!raw) return false;
-    const s = JSON.parse(raw);
-    if(s.customers) customers = s.customers;
-    if(s.requests) requests = s.requests;
-    if(s.transactions) transactions = s.transactions;
-    if(s.accounts) accounts = s.accounts;
-    return true;
-  }catch(e){ console.warn('loadState failed', e); return false; }
+// Firestore helpers
+async function firestoreLoadAll(){
+  if(!firebaseEnabled || !db) throw new Error('Firestore not initialized');
+  const [custSnap, reqSnap, trSnap, accSnap] = await Promise.all([
+    db.collection('customers').get(),
+    db.collection('requests').get(),
+    db.collection('transactions').get(),
+    db.collection('accounts').get()
+  ]);
+  customers = custSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  requests = reqSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  transactions = trSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  accounts = accSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
+async function firestoreWriteAll(){
+  if(!firebaseEnabled || !db || !isAdmin) return; // only admin can push full backup
+  const batch = db.batch();
+  customers.forEach(c => { const ref = db.collection('customers').doc(c.id); batch.set(ref, c); });
+  requests.forEach(r => { const ref = db.collection('requests').doc(r.id); batch.set(ref, r); });
+  transactions.forEach(t => { const ref = db.collection('transactions').doc(t.id); batch.set(ref, t); });
+  accounts.forEach(a => { const ref = db.collection('accounts').doc(a.name); batch.set(ref, a); });
+  await batch.commit();
+}
+
+async function firestoreDeleteDoc(collection, id){ if(!firebaseEnabled || !db || !isAdmin) return; try{ await db.collection(collection).doc(id).delete(); }catch(e){ console.warn('delete failed', e); } }
 
 function currentFiltered(){
   const q = document.querySelector('#searchInput')?.value.trim().toLowerCase() || '';
@@ -74,11 +139,16 @@ function renderCollections(){
   document.querySelector('#reportGrid').innerHTML = [['حسب التصنيف', Object.entries(categoryTotals).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))], ['حسب الحساب', accounts.map(a => [a.name, a.balance])], ['متابعة العملاء', [['نجمة الرافعات','1,500 ر.س متبقي'], ['روائع الفتيان','2,500 ر.س متبقي'], ['بيت المنيف','مكتمل']]]].map(([title, rows]) => `<article class="report-card"><h3>${esc(title)}</h3>${rows.map(x => `<div class="report-row"><span>${esc(x[0])}</span><strong>${typeof x[1] === 'number' ? money(x[1]) : esc(x[1])}</strong></div>`).join('')}</article>` ).join('');
 }
 
+function renderAll(){ try{ renderDashboard(); renderTransactions(); renderApprovals(); renderCollections(); }catch(e){ console.warn('renderAll failed', e); } }
+
 function showView(view){ document.querySelectorAll('.view').forEach(v => v.classList.remove('active')); const target = document.querySelector(`#${view}View`); if(target) target.classList.add('active'); document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b.dataset.view === view)); const meta = { dashboard: ['نظرة عامة','لوحة التحكم'], transactions: ['المالية','الحركات المالية'], approvals: ['الموافقات','طلبات الاعتماد'], customers: ['العمليات','العملاء والمشاريع'], maintenance: ['خدمة ما بعد البيع','الصيانة والضمان'], team: ['الإدارة','الفريق والصلاحيات'], reports: ['المالية','التقارير'] }[view] || ['','','']; document.querySelector('#pageEyebrow').textContent = meta[0] || ''; document.querySelector('#pageTitle').textContent = meta[1] || ''; window.scrollTo({ top: 0, behavior: 'smooth' }); document.querySelector('.sidebar')?.classList.remove('open'); }
 
 function toast(text){ const el = document.querySelector('#toast'); if(!el) return; el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); }
 
 function init(){
+  // Firebase init (if config provided)
+  initFirebaseIfNeeded();
+
   const navLinks = document.querySelectorAll('.nav-link'); if(navLinks) navLinks.forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
   const viewTargets = document.querySelectorAll('[data-view-target]'); if(viewTargets) viewTargets.forEach(b => b.addEventListener('click', () => showView(b.dataset.viewTarget)));
   const mobileMenu = document.querySelector('.mobile-menu'); if(mobileMenu) mobileMenu.addEventListener('click', () => document.querySelector('.sidebar')?.classList.toggle('open'));
@@ -86,11 +156,33 @@ function init(){
   ['searchInput','fromDate','toDate','typeFilter','accountFilter'].forEach(id => { const el = document.querySelector(`#${id}`); if(el) el.addEventListener('input', renderTransactions); });
   const clearBtn = document.querySelector('#clearFilters'); if(clearBtn) clearBtn.addEventListener('click', () => { const si = document.querySelector('#searchInput'); if(si) si.value = ''; const fd = document.querySelector('#fromDate'); if(fd) fd.value = '2026-07-01'; const td = document.querySelector('#toDate'); if(td) td.value = '2026-07-31'; const tf = document.querySelector('#typeFilter'); if(tf) tf.value = 'all'; const af = document.querySelector('#accountFilter'); if(af) af.value = 'all'; renderTransactions(); });
   const dialog = document.querySelector('#requestDialog'); ['newRequestButton','newRequestButton2'].forEach(id => { const el = document.querySelector(`#${id}`); if(el && dialog) el.addEventListener('click', () => dialog.showModal()); });
-  const reqForm = document.querySelector('#requestForm'); if(reqForm) reqForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.currentTarget); requests.unshift({ id: `RQ-2600${requests.length + 4}`, date: f.get('date'), description: f.get('description')?.trim(), type: f.get('type'), account: f.get('account'), relation: f.get('relation')?.trim(), amount: Number(f.get('amount')), by: 'محمد فرحان', note: f.get('note')?.trim(), status: 'pending' });
-    e.currentTarget.reset(); dialog?.close(); renderApprovals(); renderDashboard(); saveState(); toast('تم إرسال الطلب للاعتماد بنجاح.'); });
+  const reqForm = document.querySelector('#requestForm'); if(reqForm) reqForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.currentTarget); const newReq = { id: `RQ-2600${requests.length + 4}`, date: f.get('date'), description: f.get('description')?.trim(), type: f.get('type'), account: f.get('account'), relation: f.get('relation')?.trim(), amount: Number(f.get('amount')), by: (currentUser && currentUser.email) || 'محل', note: f.get('note')?.trim(), status: 'pending' };
+    requests.unshift(newReq);
+    e.currentTarget.reset(); dialog?.close(); renderApprovals(); renderDashboard(); // persist
+    if(firebaseEnabled && isAdmin && db){ // push new request document
+      db.collection('requests').doc(newReq.id).set(newReq).then(()=>{ toast('تم إرسال الطلب للاعتماد وحفظه في السحابة.'); }).catch(err=>{ console.warn(err); saveLocalState(); toast('تم الإضافة محليًا، لم يتم الحفظ في السحابة.'); });
+    } else { saveLocalState(); toast('تم إرسال الطلب للاعتماد بنجاح.'); }
+  });
 
   // approvals delegation
-  const approvalCards = document.querySelector('#approvalCards'); if(approvalCards){ approvalCards.addEventListener('click', e => { const btn = e.target.closest('button[data-approve], button[data-reject]'); if(!btn) return; const id = btn.dataset.approve || btn.dataset.reject; const approve = !!btn.dataset.approve; const idx = requests.findIndex(x => x.id === id); if(idx === -1) return; const r = requests[idx]; if(approve){ transactions.push({...r, id: `TR-2607${String(transactions.length+1).padStart(2,'0')}`, category: r.type === 'expense' ? 'مصروفات تشغيل' : 'تحصيل', status: 'approved'}); const acc = accounts.find(a => a.name === r.account); if(acc) acc.balance += (r.type === 'expense' ? -r.amount : r.amount); toast('تم اعتماد الحركة وتحديث الرصيد.'); } else { toast('تم رفض الطلب ولم يؤثر على الرصيد.'); } requests.splice(idx,1); renderApprovals(); renderDashboard(); renderTransactions(); saveState(); }); }
+  const approvalCards = document.querySelector('#approvalCards'); if(approvalCards){ approvalCards.addEventListener('click', e => { const btn = e.target.closest('button[data-approve], button[data-reject]'); if(!btn) return; const id = btn.dataset.approve || btn.dataset.reject; const approve = !!btn.dataset.approve; const idx = requests.findIndex(x => x.id === id); if(idx === -1) return; const r = requests[idx]; if(approve){ // create transaction and update account
+      const newTr = {...r, id: `TR-2607${String(transactions.length+1).padStart(2,'0')}`, category: r.type === 'expense' ? 'مصروفات تشغيل' : 'تحصيل', status: 'approved'};
+      transactions.push(newTr);
+      const acc = accounts.find(a => a.name === r.account); if(acc) acc.balance += (r.type === 'expense' ? -r.amount : r.amount);
+      // persist
+      if(firebaseEnabled && isAdmin && db){
+        Promise.all([
+          db.collection('transactions').doc(newTr.id).set(newTr),
+          db.collection('accounts').doc(acc.name).set(acc),
+          db.collection('requests').doc(r.id).delete()
+        ]).then(()=>{ toast('تم اعتماد الحركة وتحديث الرصيد في السحابة.'); }).catch(err=>{ console.warn(err); saveLocalState(); toast('تم الاعتماد محليًا، فشل الحفظ في السحابة.'); });
+      } else { saveLocalState(); toast('تم اعتماد الحركة وتحديث الرصيد.'); }
+    } else {
+      toast('تم رفض الطلب ولم يؤثر على الرصيد.');
+      if(firebaseEnabled && isAdmin && db){ db.collection('requests').doc(r.id).delete().catch(e=>{ console.warn(e); }); }
+    }
+    requests.splice(idx,1); renderApprovals(); renderDashboard(); renderTransactions();
+  }); }
 
   // customer dialog handlers (create/edit/delete)
   const custDialog = document.querySelector('#customerDialog');
@@ -102,28 +194,43 @@ function init(){
     const editIdx = e.currentTarget.dataset.editIndex;
     const obj = { id: `CUST-${String(customers.length+1).padStart(3,'0')}`, name: f.get('name')?.trim(), project: f.get('project')?.trim(), paid: Number(f.get('paid') || 0), total: Number(f.get('total') || 0), progress: Math.min(100, Math.round(((Number(f.get('paid')||0) / (Number(f.get('total')||1))) * 100) || 0)), warranty: f.get('warranty')?.trim() };
     if(editIdx){ // edit existing
-      customers[Number(editIdx)] = { ...customers[Number(editIdx)], ...obj };
-      toast('تم تعديل بيانات العميل.');
-    } else { customers.unshift(obj); toast('تم إضافة العميل بنجاح.'); }
-    e.currentTarget.reset(); custDialog.close(); renderCollections(); saveState(); }); }
+      const idx = Number(editIdx);
+      customers[idx] = { ...customers[idx], ...obj };
+      // persist edit
+      if(firebaseEnabled && isAdmin && db){ db.collection('customers').doc(customers[idx].id).set(customers[idx]).then(()=>{ toast('تم تعديل بيانات العميل في السحابة.'); }).catch(e=>{ console.warn(e); saveLocalState(); toast('تم التعديل محليًا.'); }); }
+      else { saveLocalState(); toast('تم تعديل بيانات العميل.'); }
+    } else {
+      customers.unshift(obj);
+      if(firebaseEnabled && isAdmin && db){ db.collection('customers').doc(obj.id).set(obj).then(()=>{ toast('تم إضافة العميل وحفظه في السحابة.'); }).catch(e=>{ console.warn(e); saveLocalState(); toast('تم الإضافة محليًا، فشل الحفظ في السحابة.'); }); }
+      else { saveLocalState(); toast('تم إضافة العميل بنجاح.'); }
+    }
+    e.currentTarget.reset(); custDialog.close(); renderCollections(); }); }
 
   // delegation for customer actions (edit/delete)
   const custGrid = document.querySelector('#customerGrid'); if(custGrid){ custGrid.addEventListener('click', e => {
     const del = e.target.closest('.delete-customer');
     const edit = e.target.closest('.edit-customer');
-    if(del){ const idx = Number(del.dataset.index); if(Number.isInteger(idx)){ if(confirm('هل أنت متأكد من حذف هذا العميل؟ لن يمكن التراجع عن العملية.')){ customers.splice(idx,1); renderCollections(); saveState(); toast('تم حذف العميل.'); } } return; }
+    if(del){ const idx = Number(del.dataset.index); if(Number.isInteger(idx)){ if(confirm('هل أنت متأكد من حذف هذا العميل؟ لن يمكن التراجع عن العملية.')){ const removed = customers.splice(idx,1)[0]; renderCollections(); if(firebaseEnabled && isAdmin && db){ firestoreDeleteDoc('customers', removed.id).then(()=>{ toast('تم حذف العميل من السحابة.'); }).catch(e=>{ console.warn(e); saveLocalState(); toast('تم الحذف محليًا.'); }); } else { saveLocalState(); toast('تم حذف العميل.'); } } } return; }
     if(edit){ const idx = Number(edit.dataset.index); if(Number.isInteger(idx)){ const cust = customers[idx]; const form = custDialog.querySelector('form'); if(form){ form.dataset.editIndex = String(idx); form.name.value = cust.name || ''; form.project.value = cust.project || ''; form.paid.value = cust.paid || 0; form.total.value = cust.total || 0; form.warranty.value = cust.warranty || ''; custDialog.showModal(); } } return; }
   }); }
+
+  // auth dialog handling (simple email/password)
+  const authForm = document.querySelector('#authForm');
+  if(authForm){ authForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.currentTarget); const email = f.get('email'); const pass = f.get('password'); if(!firebaseEnabled){ toast('لم يتم تفعيل Firebase. الصق إعدادات Firebase داخل app.v2.js أولاً.'); return; } auth.signInWithEmailAndPassword(email, pass).then(()=>{ document.querySelector('#authDialog')?.close(); }).catch(err => { console.warn(err); toast('فشل تسجيل الدخول — تأكد من البريد/كلمة المرور.'); }); }); }
 
   const dp = document.querySelector('#dashboardPeriod'); if(dp) dp.addEventListener('change', renderDashboard);
   const langBtn = document.querySelector('#langToggle'); if(langBtn){ function setLanguage(lang){ document.documentElement.lang = (lang === 'ar') ? 'ar' : 'en'; document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr'; langBtn.textContent = (lang === 'ar') ? 'EN' : 'ع'; }
     langBtn.addEventListener('click', () => { const current = document.documentElement.lang === 'ar' ? 'ar' : 'en'; setLanguage(current === 'ar' ? 'en' : 'ar'); }); }
+
+  // initial render
   try{ renderDashboard(); }catch(e){console.warn('renderDashboard failed', e)} try{ renderTransactions(); }catch(e){console.warn('renderTransactions failed', e)} try{ renderApprovals(); }catch(e){console.warn('renderApprovals failed', e)} try{ renderCollections(); }catch(e){console.warn('renderCollections failed', e)}
+  // update auth UI in case firebase disabled
+  updateAuthUI();
 }
 
 // Boot after DOM ready
-function boot(){ fetch('data.json').then(r => { if(!r.ok) throw new Error('data.json not found'); return r.json(); }).then(d => { transactions = d.transactions || []; requests = d.requests || []; accounts = d.accounts || []; customers = d.customers || []; maintenance = d.maintenance || []; team = d.team || []; // apply saved state on top (local overrides remote)
-    loadState(); init(); }).catch(err => { console.warn('Could not load data.json, starting with built-in defaults if any.', err); // still try to load saved state
-    loadState(); init(); }); }
+function boot(){ fetch('data.json').then(r => { if(!r.ok) throw new Error('data.json not found'); return r.json(); }).then(d => { transactions = d.transactions || []; requests = d.requests || []; accounts = d.accounts || []; customers = d.customers || []; maintenance = d.maintenance || []; team = d.team || []; // apply saved local state on top
+    loadLocalState(); init(); }).catch(err => { console.warn('Could not load data.json, starting with built-in defaults if any.', err); // still try to load saved state
+    loadLocalState(); init(); }); }
 
 document.addEventListener('DOMContentLoaded', boot);
