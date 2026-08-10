@@ -1,0 +1,43 @@
+{
+  "transactions": [
+    {"id":"TR-260701","date":"2026-07-02","description":"تركيب الخرج","type":"income","category":"تركيب","account":"الكاش","relation":"مشروع الخرج","amount":300,"status":"approved"},
+    {"id":"TR-260702","date":"2026-07-02","description":"بشار الإكسسوارات","type":"income","category":"تحصيل","account":"تحويل بنكي","relation":"بشار الإكسسوارات","amount":350,"status":"approved"},
+    {"id":"TR-260703","date":"2026-07-07","description":"تحصيل الهارد أبو جمال","type":"income","category":"تحصيل","account":"الشبكة","relation":"أبو جمال","amount":600,"status":"approved"},
+    {"id":"TR-260704","date":"2026-07-07","description":"أبو خالد مكتب الاستقدام 4","type":"income","category":"تحصيل","account":"تحويل بنكي","relation":"أبو خالد","amount":1260,"status":"approved"},
+    {"id":"TR-260705","date":"2026-07-08","description":"مصروفات الخرج","type":"expense","category":"مصروفات تشغيل","account":"الكاش","relation":"تشغيل","amount":150,"status":"approved"},
+    {"id":"TR-260706","date":"2026-07-09","description":"نجمة الرافعات","type":"income","category":"تركيب","account":"تحويل بنكي","relation":"نجمة الرافعات","amount":2000,"status":"approved"},
+    {"id":"TR-260707","date":"2026-07-11","description":"5 كاميرات واي فاي","type":"income","category":"تركيب","account":"تحويل بنكي","relation":"مشروع كاميرات","amount":3120,"status":"approved"},
+    {"id":"TR-260708","date":"2026-07-15","description":"بنزين جدة","type":"expense","category":"مصروفات تشغيل","account":"الكاش","relation":"فريق التركيب","amount":492,"status":"approved"},
+    {"id":"TR-260709","date":"2026-07-18","description":"روائع الفتيان","type":"income","category":"تحصيل","account":"الشبكة","relation":"روائع الفتيان","amount":5000,"status":"approved"},
+    {"id":"TR-260710","date":"2026-07-20","description":"فاتورة مصنع","type":"expense","category":"مشتريات","account":"تحويل بنكي","relation":"مصنع المنى","amount":8733,"status":"approved"},
+    {"id":"TR-260711","date":"2026-07-21","description":"تحصيل دفعة مشروع","type":"income","category":"تحصيل","account":"الكاش","relation":"عميل متنوع","amount":200,"status":"approved"},
+    {"id":"TR-260712","date":"2026-07-25","description":"بنزين التركيب","type":"expense","category":"مصروفات تشغيل","account":"الكاش","relation":"فريق التركيب","amount":1400,"status":"approved"},
+    {"id":"TR-260713","date":"2026-07-29","description":"أبو خالد دار البيضاء","type":"income","category":"تركيب","account":"تحويل بنكي","relation":"أبو خالد","amount":1250,"status":"approved"},
+    {"id":"TR-260714","date":"2026-07-30","description":"بيت المنيف","type":"income","category":"تركيب","account":"الشبكة","relation":"بيت المنيف","amount":9300,"status":"approved"},
+    {"id":"TR-260715","date":"2026-07-30","description":"محطة الصيعري + تركيب الخرج","type":"income","category":"تركيب","account":"الكاش","relation":"محطة الصيعري","amount":1650,"status":"approved"},
+    {"id":"TR-260716","date":"2026-07-30","description":"لي تمديد داخلي","type":"expense","category":"مشتريات","account":"الشبكة","relation":"مواد تركيب","amount":165,"status":"approved"}
+  ],
+  "requests": [
+    {"id":"RQ-260001","date":"2026-07-30","description":"مصروف تركيب - مواد إضافية","type":"expense","account":"الكاش","relation":"مشروع بيت المنيف","amount":265.65,"by":"محمد الخضر","note":"علب وسيليكون","status":"pending"},
+    {"id":"RQ-260002","date":"2026-07-31","description":"تحصيل دفعة كاميرات","type":"income","account":"تحويل بنكي","relation":"نجمة الرافعات","amount":1500,"by":"أمجد الخضر","note":"دفعة متبقية","status":"pending"},
+    {"id":"RQ-260003","date":"2026-07-31","description":"صيانة تحت الضمان","type":"expense","account":"الكاش","relation":"العم صالح","amount":150,"by":"عمار فوزي","note":"زيارة فني وقطعة بسيطة","status":"pending"}
+  ],
+  "accounts": [
+    {"name":"الكاش","icon":"◈","balance":26300,"note":"الصندوق النقدي"},
+    {"name":"تحويل بنكي","icon":"⌁","balance":8530,"note":"الحساب البنكي"},
+    {"name":"الشبكة","icon":"▣","balance":10920,"note":"مدى / شبكة"}
+  ],
+  "customers": [
+    {"id":"260001","name":"نجمة الرافعات","project":"PR-260001 · تركيب كاميرات واي فاي","paid":3120,"total":4620,"progress":68,"warranty":"ضمان حتى 11 يوليو 2027"},
+    {"id":"260002","name":"بيت المنيف","project":"PR-260002 · نظام مراقبة","paid":9300,"total":9300,"progress":100,"warranty":"بداية الضمان عند الإتمام"},
+    {"id":"260003","name":"روائع الفتيان","project":"PR-260003 · أعمال تركيب","paid":5000,"total":7500,"progress":74,"warranty":"قيد التحديث"}
+  ],
+  "maintenance": [
+    {"id":"MT-260001","name":"العم صالح","project":"PR-260004","desc":"فحص كاميرا وربط الاتصال","tech":"محمد الخضر","status":"قيد المعالجة","color":"pending"},
+    {"id":"MT-260002","name":"أبو خالد","project":"PR-260005","desc":"فحص جهاز التسجيل","tech":"عمار فوزي","status":"جديد","color":"income"},
+    {"id":"MT-260003","name":"بيت المنيف","project":"PR-260002","desc":"مراجعة تغطية الواي فاي","tech":"أمجد الخضر","status":"مكتمل","color":"approved"}
+  ],
+  "team": [
+    ["محمد الخضر","فني"],["أمجد الخضر","فني"],["محمد عبده","فني"],["هايل سعيد","فني"],["عمار سعيد","فني"],["سليم حمود","فني"],["عمار فوزي","فني"],["نبيل سعيد","فني"],["فريد","إداري"],["مجاهد","Super Admin"],["محمد فرحان","Super Admin"]
+  ]
+}
