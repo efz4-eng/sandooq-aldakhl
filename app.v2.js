@@ -1,11 +1,33 @@
-// app.v2.js - improved bootstrapping and safer event handling
+// app.v2.js - improved bootstrapping and safer event handling with local persistence
 let transactions = [], requests = [], accounts = [], customers = [], maintenance = [], team = [];
+
+const STORAGE_KEY = 'sandooq_state_v1';
 
 function esc(s){ if(s === undefined || s === null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 const money = v => new Intl.NumberFormat('ar-SA', { style: 'currency', currency: 'SAR', maximumFractionDigits: 2 }).format(v);
 const date = v => new Intl.DateTimeFormat('ar-SA', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${v}T12:00:00`));
 const typeLabel = { income: 'دخل', expense: 'مصروف', transfer: 'تحويل', refund: 'مرتجع' };
 const statusLabel = { approved: 'معتمد', pending: 'بانتظار الاعتماد', rejected: 'مرفوض' };
+
+function saveState(){
+  try{
+    const state = { customers, requests, transactions, accounts };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){ console.warn('saveState failed', e); }
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const s = JSON.parse(raw);
+    if(s.customers) customers = s.customers;
+    if(s.requests) requests = s.requests;
+    if(s.transactions) transactions = s.transactions;
+    if(s.accounts) accounts = s.accounts;
+    return true;
+  }catch(e){ console.warn('loadState failed', e); return false; }
+}
 
 function currentFiltered(){
   const q = document.querySelector('#searchInput')?.value.trim().toLowerCase() || '';
@@ -60,14 +82,15 @@ function init(){
   const navLinks = document.querySelectorAll('.nav-link'); if(navLinks) navLinks.forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
   const viewTargets = document.querySelectorAll('[data-view-target]'); if(viewTargets) viewTargets.forEach(b => b.addEventListener('click', () => showView(b.dataset.viewTarget)));
   const mobileMenu = document.querySelector('.mobile-menu'); if(mobileMenu) mobileMenu.addEventListener('click', () => document.querySelector('.sidebar')?.classList.toggle('open'));
-  const selects = ['accountFilter','requestAccount']; selects.forEach(id => { const el = document.querySelector(`#${id}`); if(!el) return; accounts.forEach(a => el.insertAdjacentHTML('beforeend', `<option value="${esc(a.name)}">${esc(a.name)}</option>`)); });
+  const selects = ['accountFilter','requestAccount']; selects.forEach(id => { const el = document.querySelector(`#${id}`); if(!el) return; accounts.forEach(a => el.insertAdjacentHTML('beforeend', `<option value=\"${esc(a.name)}\">${esc(a.name)}</option>`)); });
   ['searchInput','fromDate','toDate','typeFilter','accountFilter'].forEach(id => { const el = document.querySelector(`#${id}`); if(el) el.addEventListener('input', renderTransactions); });
   const clearBtn = document.querySelector('#clearFilters'); if(clearBtn) clearBtn.addEventListener('click', () => { const si = document.querySelector('#searchInput'); if(si) si.value = ''; const fd = document.querySelector('#fromDate'); if(fd) fd.value = '2026-07-01'; const td = document.querySelector('#toDate'); if(td) td.value = '2026-07-31'; const tf = document.querySelector('#typeFilter'); if(tf) tf.value = 'all'; const af = document.querySelector('#accountFilter'); if(af) af.value = 'all'; renderTransactions(); });
   const dialog = document.querySelector('#requestDialog'); ['newRequestButton','newRequestButton2'].forEach(id => { const el = document.querySelector(`#${id}`); if(el && dialog) el.addEventListener('click', () => dialog.showModal()); });
-  const reqForm = document.querySelector('#requestForm'); if(reqForm) reqForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.currentTarget); requests.unshift({ id: `RQ-2600${requests.length + 4}`, date: f.get('date'), description: f.get('description')?.trim(), type: f.get('type'), account: f.get('account'), relation: f.get('relation')?.trim(), amount: Number(f.get('amount')), by: 'محمد فرحان', note: f.get('note')?.trim(), status: 'pending' }); e.currentTarget.reset(); dialog?.close(); renderApprovals(); renderDashboard(); toast('تم إرسال الطلب للاعتماد بنجاح.'); });
+  const reqForm = document.querySelector('#requestForm'); if(reqForm) reqForm.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.currentTarget); requests.unshift({ id: `RQ-2600${requests.length + 4}`, date: f.get('date'), description: f.get('description')?.trim(), type: f.get('type'), account: f.get('account'), relation: f.get('relation')?.trim(), amount: Number(f.get('amount')), by: 'محمد فرحان', note: f.get('note')?.trim(), status: 'pending' });
+    e.currentTarget.reset(); dialog?.close(); renderApprovals(); renderDashboard(); saveState(); toast('تم إرسال الطلب للاعتماد بنجاح.'); });
 
   // approvals delegation
-  const approvalCards = document.querySelector('#approvalCards'); if(approvalCards){ approvalCards.addEventListener('click', e => { const btn = e.target.closest('button[data-approve], button[data-reject]'); if(!btn) return; const id = btn.dataset.approve || btn.dataset.reject; const approve = !!btn.dataset.approve; const idx = requests.findIndex(x => x.id === id); if(idx === -1) return; const r = requests[idx]; if(approve){ transactions.push({...r, id: `TR-2607${String(transactions.length+1).padStart(2,'0')}`, category: r.type === 'expense' ? 'مصروفات تشغيل' : 'تحصيل', status: 'approved'}); const acc = accounts.find(a => a.name === r.account); if(acc) acc.balance += (r.type === 'expense' ? -r.amount : r.amount); toast('تم اعتماد الحركة وتحديث الرصيد.'); } else { toast('تم رفض الطلب ولم يؤثر على الرصيد.'); } requests.splice(idx,1); renderApprovals(); renderDashboard(); renderTransactions(); }); }
+  const approvalCards = document.querySelector('#approvalCards'); if(approvalCards){ approvalCards.addEventListener('click', e => { const btn = e.target.closest('button[data-approve], button[data-reject]'); if(!btn) return; const id = btn.dataset.approve || btn.dataset.reject; const approve = !!btn.dataset.approve; const idx = requests.findIndex(x => x.id === id); if(idx === -1) return; const r = requests[idx]; if(approve){ transactions.push({...r, id: `TR-2607${String(transactions.length+1).padStart(2,'0')}`, category: r.type === 'expense' ? 'مصروفات تشغيل' : 'تحصيل', status: 'approved'}); const acc = accounts.find(a => a.name === r.account); if(acc) acc.balance += (r.type === 'expense' ? -r.amount : r.amount); toast('تم اعتماد الحركة وتحديث الرصيد.'); } else { toast('تم رفض الطلب ولم يؤثر على الرصيد.'); } requests.splice(idx,1); renderApprovals(); renderDashboard(); renderTransactions(); saveState(); }); }
 
   // customer dialog handlers (create/edit/delete)
   const custDialog = document.querySelector('#customerDialog');
@@ -82,13 +105,13 @@ function init(){
       customers[Number(editIdx)] = { ...customers[Number(editIdx)], ...obj };
       toast('تم تعديل بيانات العميل.');
     } else { customers.unshift(obj); toast('تم إضافة العميل بنجاح.'); }
-    e.currentTarget.reset(); custDialog.close(); renderCollections(); }); }
+    e.currentTarget.reset(); custDialog.close(); renderCollections(); saveState(); }); }
 
   // delegation for customer actions (edit/delete)
   const custGrid = document.querySelector('#customerGrid'); if(custGrid){ custGrid.addEventListener('click', e => {
     const del = e.target.closest('.delete-customer');
     const edit = e.target.closest('.edit-customer');
-    if(del){ const idx = Number(del.dataset.index); if(Number.isInteger(idx)){ if(confirm('هل أنت متأكد من حذف هذا العميل؟ لن يمكن التراجع عن العملية.')){ customers.splice(idx,1); renderCollections(); toast('تم حذف العميل.'); } } return; }
+    if(del){ const idx = Number(del.dataset.index); if(Number.isInteger(idx)){ if(confirm('هل أنت متأكد من حذف هذا العميل؟ لن يمكن التراجع عن العملية.')){ customers.splice(idx,1); renderCollections(); saveState(); toast('تم حذف العميل.'); } } return; }
     if(edit){ const idx = Number(edit.dataset.index); if(Number.isInteger(idx)){ const cust = customers[idx]; const form = custDialog.querySelector('form'); if(form){ form.dataset.editIndex = String(idx); form.name.value = cust.name || ''; form.project.value = cust.project || ''; form.paid.value = cust.paid || 0; form.total.value = cust.total || 0; form.warranty.value = cust.warranty || ''; custDialog.showModal(); } } return; }
   }); }
 
@@ -99,6 +122,8 @@ function init(){
 }
 
 // Boot after DOM ready
-function boot(){ fetch('data.json').then(r => { if(!r.ok) throw new Error('data.json not found'); return r.json(); }).then(d => { transactions = d.transactions || []; requests = d.requests || []; accounts = d.accounts || []; customers = d.customers || []; maintenance = d.maintenance || []; team = d.team || []; init(); }).catch(err => { console.warn('Could not load data.json, starting with built-in defaults if any.', err); init(); }); }
+function boot(){ fetch('data.json').then(r => { if(!r.ok) throw new Error('data.json not found'); return r.json(); }).then(d => { transactions = d.transactions || []; requests = d.requests || []; accounts = d.accounts || []; customers = d.customers || []; maintenance = d.maintenance || []; team = d.team || []; // apply saved state on top (local overrides remote)
+    loadState(); init(); }).catch(err => { console.warn('Could not load data.json, starting with built-in defaults if any.', err); // still try to load saved state
+    loadState(); init(); }); }
 
 document.addEventListener('DOMContentLoaded', boot);
