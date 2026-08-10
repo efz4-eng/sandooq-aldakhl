@@ -86,6 +86,6 @@
 
     <dialog id="requestDialog"><form method="dialog" id="requestForm"><div class="modal-header"><div><span class="modal-eyebrow">طلب جديد</span><h2>إضافة طلب مالي</h2></div><button class="close-button" value="cancel" aria-label="إغلاق">×</button></div><p class="modal-copy">سيظهر الطلب لدى فريد أو الـSuper Admin للاعتماد قبل دخوله في الأرقام الرسمية.</p><div class="form-grid"><label>البيان<input required name="description" placeholder="مثال: تحصيل دفعة تركيب كاميرات" /></label><label>المبلغ<input required min="1" name="amount" type="number" step="0.01" placeholder="0.00" /></label><label>النوع<select name="type"><option value="income">دخل</option><option value="expense">مصروف</option><option value="transfer">تحويل</option></select></label><label>الحساب<select name="account" id="requestAccount"></select></label><label>تاريخ الحركة<input required name="date" type="date" value="2026-07-31" /></label><label>العميل أو المشروع<input name="relation" placeholder="اختياري" /></label></div><label class="full-label">ملاحظة<textarea name="note" placeholder="أي توضيح أو رقم فاتورة"></textarea></label><div class="modal-actions"><button class="secondary-button" value="cancel">إلغاء</button><button class="primary-button" value="default">إرسال للاعتماد</button></div></form></dialog>
     <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-    <script src="app.fixed.js"></script>
+    <script src="app.v2.js"></script>
   </body>
 </html>
