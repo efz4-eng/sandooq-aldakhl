@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>صدارة التقنية | نظام العمليات المالية</title>
+    <meta name="description" content="نظام إدارة صندوق ومتابعة الحركات المالية - تتبع الدخل والمصروفات والحسابات والعملاء." />
+    <meta property="og:title" content="صدارة التقنية — نظام العمليات المالية" />
+    <meta property="og:description" content="لوحة تحكم لإدارة الحركات المالية والحسابات والعملاء" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="القائمة الرئيسية">
+        <div class="brand">
+          <div class="brand-mark"><span>⌂</span><i></i></div>
+          <div><strong>SADARA</strong><small>صدارة التقنية</small></div>
+        </div>
+
+        <nav class="nav-list">
+          <button class="nav-link active" data-view="dashboard"><span>▦</span> لوحة التحكم</button>
+          <button class="nav-link" data-view="transactions"><span>↕</span> الحركات المالية</button>
+          <button class="nav-link" data-view="approvals"><span>✓</span> طلبات الاعتماد <b id="pendingBadge">3</b></button>
+          <button class="nav-link" data-view="customers"><span>♙</span> العملاء والمشاريع</button>
+          <button class="nav-link" data-view="maintenance"><span>⌕</span> الصيانة والضمان</button>
+          <button class="nav-link" data-view="team"><span>♧</span> الفريق والصلاحيات</button>
+          <button class="nav-link" data-view="reports"><span>▥</span> التقارير</button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="profile-avatar">م ف</div>
+          <div><strong>محمد فرحان</strong><small>Super Admin</small></div>
+          <button class="more" aria-label="خيارات الحساب">•••</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <button class="mobile-menu" aria-label="القائمة">☰</button>
+          <div class="crumb"><span id="pageEyebrow">نظرة عامة</span><h1 id="pageTitle">لوحة التحكم</h1></div>
+          <div class="top-actions">
+            <button class="icon-button" aria-label="التنبيهات">♢<em>3</em></button>
+            <button class="lang-button" id="langToggle" aria-label="تبديل اللغة">EN</button>
+            <button class="primary-button" id="newRequestButton">+ طلب مالي جديد</button>
+          </div>
+        </header>
+
+        <section class="view active" id="dashboardView">
+          <section class="welcome-row">
+            <div><h2>صباح الخير، محمد</h2><p>ملخص مالي سريع للفترة المحددة.</p></div>
+            <div class="date-control"><span>◷</span><select id="dashboardPeriod"><option value="2026-07">يوليو 2026</option><option value="all">كل البيانات</option></select></div>
+          </section>
+          <section class="stats-grid" id="statsGrid"></section>
+          <section class="grid-two">
+            <article class="panel chart-panel"><div class="panel-heading"><div><h3>التدفق المالي</h3><p>الدخل والمصروفات حسب الأيام</p></div><span class="legend"><i class="income-dot"></i> دخل <i class="expense-dot"></i> مصروف</span></div><div class="chart" id="cashChart"></div></article>
+            <article class="panel accounts-panel"><div class="panel-heading"><div><h3>أرصدة الحسابات</h3><p>الرصيد الحالي لكل حساب</p></div><button class="text-button" data-view-target="transactions">عرض الحركات</button></div><div id="accountsList"></div></article>
+          </section>
+          <section class="grid-two lower-grid">
+            <article class="panel"><div class="panel-heading"><div><h3>طلبات بانتظار الاعتماد</h3><p>لا تدخل الأرقام الرسمية قبل الاعتماد</p></div><button class="text-button" data-view-target="approvals">عرض الكل</button></div><div class="compact-list" id="dashboardApprovals"></div></article>
+            <article class="panel"><div class="panel-heading"><div><h3>أحدث الحركات المعتمدة</h3><p>آخر ما دخل وخرج من الحسابات</p></div><button class="text-button" data-view-target="transactions">عرض الكل</button></div><div class="compact-list" id="recentTransactions"></div></article>
+          </section>
+        </section>
+
+        <section class="view" id="transactionsView">
+          <div class="section-heading"><div><h2>الحركات المالية</h2><p>ابحث بالتاريخ واعرف أين دخلت الأموال وإلى أين خرجت.</p></div><button class="primary-button" id="newRequestButton2">+ طلب مالي جديد</button></div>
+          <article class="filter-panel"><div class="filter-field grow"><label>بحث في البيان</label><input id="searchInput" placeholder="مثال: تركيب، تحصيل، اسم عميل..." /></div><div class="filter-field"><label>من تاريخ</label><input id="fromDate" type="date" value="2026-07-01" /></div><div class="filter-field"><label>إلى تاريخ</label><input id="toDate" type="date" value="2026-07-31" /></div><div class="filter-field"><label>النوع</label><select id="typeFilter"><option value="all">كل الحركات</option><option value="income">دخل</option><option value="expense">مصروف</option><option value="transfer">تحويل</option><option value="refund">مرتجع</option></select></div><div class="filter-field"><label>الحساب</label><select id="accountFilter"><option value="all">كل الحسابات</option></select></div><button class="secondary-button" id="clearFilters">مسح</button></article>
+          <section class="mini-summary" id="transactionSummary"></section>
+          <article class="table-panel"><div class="table-scroll"><table><caption class="visually-hidden">قائمة الحركات المالية</caption><thead><tr><th scope="col">التاريخ</th><th scope="col">رقم الحركة</th><th scope="col">البيان</th><th scope="col">النوع</th><th scope="col">الحساب</th><th scope="col">العميل / المشروع</th><th scope="col">المبلغ</th><th scope="col">الحالة</th></tr></thead><tbody id="transactionsBody"></tbody></table></div></article>
+        </section>
+
+        <section class="view" id="approvalsView"><div class="section-heading"><div><h2>طلبات الاعتماد</h2><p>اعتمادك يجعل الحركة رسمية ويحدّث الرصيد فورًا.</p></div></div><div class="approval-cards" id="approvalCards"></div></section>
+
+        <section class="view" id="customersView"><div class="section-heading"><div><h2>العملاء والمشاريع</h2><p>ملف موحد للعميل، المشروع، الدفعات والضمان.</p></div><button class="primary-button">+ عميل جديد</button></div><div class="customer-grid" id="customerGrid"></div></section>
+
+        <section class="view" id="maintenanceView"><div class="section-heading"><div><h2>الصيانة والضمان</h2><p>ضمان الصيانة لمدة سنة من تاريخ إتمام التركيب.</p></div><button class="primary-button">+ بلاغ صيانة</button></div><div class="maintenance-grid" id="maintenanceGrid"></div></section>
+
+        <section class="view" id="teamView"><div class="section-heading"><div><h2>الفريق والصلاحيات</h2><p>11 حسابًا: 8 فنيين، إداري واحد، وSuper Admin اثنان.</p></div><button class="primary-button">+ مستخدم جديد</button></div><div class="team-grid" id="teamGrid"></div></section>
+
+        <section class="view" id="reportsView"><div class="section-heading"><div><h2>التقارير</h2><p>ملخصات سريعة تساعد على متابعة المال حسب التاريخ والتصنيف.</p></div></div><div class="report-grid" id="reportGrid"></div></section>
+      </main>
+    </div>
+
+    <dialog id="requestDialog"><form method="dialog" id="requestForm"><div class="modal-header"><div><span class="modal-eyebrow">طلب جديد</span><h2>إضافة طلب مالي</h2></div><button class="close-button" value="cancel" aria-label="إغلاق">×</button></div><p class="modal-copy">سيظهر الطلب لدى فريد أو الـSuper Admin للاعتماد قبل دخوله في الأرقام الرسمية.</p><div class="form-grid"><label>البيان<input required name="description" placeholder="مثال: تحصيل دفعة تركيب كاميرات" /></label><label>المبلغ<input required min="1" name="amount" type="number" step="0.01" placeholder="0.00" /></label><label>النوع<select name="type"><option value="income">دخل</option><option value="expense">مصروف</option><option value="transfer">تحويل</option></select></label><label>الحساب<select name="account" id="requestAccount"></select></label><label>تاريخ الحركة<input required name="date" type="date" value="2026-07-31" /></label><label>العميل أو المشروع<input name="relation" placeholder="اختياري" /></label></div><label class="full-label">ملاحظة<textarea name="note" placeholder="أي توضيح أو رقم فاتورة"></textarea></label><div class="modal-actions"><button class="secondary-button" value="cancel">إلغاء</button><button class="primary-button" value="default">إرسال للاعتماد</button></div></form></dialog>
+    <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <script src="app.fixed.js"></script>
+  </body>
+</html>
